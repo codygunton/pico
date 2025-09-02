@@ -1418,6 +1418,29 @@ impl RiscvEmulator {
             ));
         }
     }
+    
+    /// Collect signatures from memory between begin_signature and end_signature symbols
+    pub fn collect_signatures(&mut self) -> Option<Vec<u32>> {
+        let symbols = &self.program.symbols;
+        
+        let begin = symbols.get("begin_signature").copied()?;
+        let end = symbols.get("end_signature").copied()?;
+        
+        if begin >= end {
+            return None;
+        }
+        
+        let size = (end - begin) as usize;
+        let mut signatures = Vec::with_capacity(size / 4);
+        
+        for offset in (0..size).step_by(4) {
+            let addr = begin + offset as u32;
+            let word = self.word(addr);
+            signatures.push(word);
+        }
+        
+        Some(signatures)
+    }
 }
 
 #[cfg(test)]

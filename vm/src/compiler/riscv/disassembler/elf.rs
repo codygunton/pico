@@ -6,7 +6,7 @@ use elf::{
     file::Class,
     ElfBytes,
 };
-use std::{cmp::min, collections::BTreeMap};
+use std::{cmp::min, collections::{BTreeMap, HashMap}};
 
 use crate::primitives::consts::WORD_SIZE;
 
@@ -32,6 +32,27 @@ pub struct Elf {
     pub(crate) pc_base: u32,
     /// The initial memory image, useful for global constants.
     pub(crate) memory_image: Arc<BTreeMap<u32, u32>>,
+    /// Symbol name to address mapping.
+    pub(crate) symbols: HashMap<String, u32>,
+}
+
+/// Parse symbol table from ELF to extract signature markers
+fn parse_symbols(elf_bytes: &[u8]) -> HashMap<String, u32> {
+    let mut symbols = HashMap::new();
+    
+    if let Ok(file) = ElfBytes::<LittleEndian>::minimal_parse(elf_bytes) {
+        if let Ok(Some((symbol_table, string_table))) = file.symbol_table() {
+            for sym in symbol_table.iter() {
+                if let Ok(name) = string_table.get(sym.st_name as usize) {
+                    if name == "begin_signature" || name == "end_signature" {
+                        symbols.insert(name.to_string(), sym.st_value as u32);
+                    }
+                }
+            }
+        }
+    }
+    
+    symbols
 }
 
 impl Elf {
@@ -143,11 +164,15 @@ impl Elf {
             }
         }
 
+        // Parse symbols from the ELF
+        let symbols = parse_symbols(source_code);
+        
         Ok(Self {
             instructions,
             pc_start: entry,
             pc_base: base_address,
             memory_image: image.into(),
+            symbols,
         })
     }
 
@@ -163,6 +188,7 @@ impl Elf {
             pc_base: self.pc_base,
             memory_image: self.memory_image.clone(),
             preprocessed_shape: None,
+            symbols: self.symbols.clone(),
         }
         .into()
     }

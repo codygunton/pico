@@ -115,3 +115,7 @@ nightly-features = [
     "p3-poseidon2/nightly-features",
 ]
 strict = []
+
+[[bin]]
+name = "pico-riscof"
+path = "src/bin/pico-riscof.rs"

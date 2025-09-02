@@ -12,7 +12,7 @@ use crate::{
 use alloc::sync::Arc;
 use p3_field::{FieldExtensionAlgebra, PrimeField32};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 /// A program that can be emulated by the Pico.
 ///
@@ -32,6 +32,8 @@ pub struct Program {
     pub memory_image: Arc<BTreeMap<u32, u32>>,
     /// The shape for the preprocessed tables.
     pub preprocessed_shape: Option<RiscvPadShape>,
+    /// Symbol name to address mapping.
+    pub symbols: HashMap<String, u32>,
 }
 
 impl Program {
@@ -44,6 +46,7 @@ impl Program {
             pc_base,
             memory_image: BTreeMap::new().into(),
             preprocessed_shape: None,
+            symbols: HashMap::new(),
         }
     }
 
@@ -78,6 +81,7 @@ impl<F: PrimeField32> ProgramBehavior<F> for Program {
             pc_base: self.pc_base,
             memory_image: self.memory_image.clone(),
             preprocessed_shape: self.preprocessed_shape.clone(),
+            symbols: self.symbols.clone(),
         }
     }
 
