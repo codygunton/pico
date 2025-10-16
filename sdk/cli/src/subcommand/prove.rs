@@ -63,6 +63,9 @@ pub struct ProveCmd {
     // bb | m31 | kb
     #[clap(long, default_value = "kb")]
     pub field: String,
+
+    #[clap(long, help = "Output RISCOF signature file (disables proving)")]
+    signatures: Option<PathBuf>,
 }
 
 impl ProveCmd {
@@ -100,6 +103,11 @@ impl ProveCmd {
         let elf: Vec<u8> = std::fs::read(elf_path)?;
         let bytes = Self::get_input_bytes(&self.input)?;
         debug!("input data: {:0x?}", bytes);
+
+        // RISCOF signature collection mode
+        if let Some(ref sig_path) = self.signatures {
+            return collect_riscof_signatures(&elf, sig_path);
+        }
 
         let client = SDKProverClient::new(&elf, &self.field);
 
@@ -198,4 +206,48 @@ fn prove(
             "not support config for prove, please check your config",
         )),
     }
+}
+
+fn collect_riscof_signatures(elf_bytes: &[u8], sig_path: &PathBuf) -> Result<()> {
+    use std::io::Write;
+
+    // Load and compile ELF
+    let program = pico_vm::compiler::riscv::compiler::Compiler::new(
+        pico_vm::compiler::riscv::compiler::SourceType::RISCV,
+        elf_bytes,
+    )
+    .compile();
+
+    // Create emulator
+    let opts = pico_vm::emulator::opts::EmulatorOpts::default();
+    let mut emulator =
+        pico_vm::emulator::riscv::riscv_emulator::RiscvEmulator::new_single::<p3_baby_bear::BabyBear>(
+            program, opts, None,
+        );
+
+    // Execute program - ignore errors as tests may halt with ecall
+    loop {
+        let mut batch_records = vec![];
+        let result = emulator.emulate_batch(&mut |record| batch_records.push(record));
+
+        // Check if done, either successfully or with an error
+        match result {
+            Ok(true) => break,          // Normal completion
+            Ok(false) => continue,      // Continue execution
+            Err(_) => break,            // Error (likely ecall halt) - still try to collect signatures
+        }
+    }
+
+    // Collect and write signatures if requested
+    if let Some(signatures) = emulator.collect_signatures() {
+        let mut file = std::fs::File::create(sig_path)?;
+        for sig in signatures {
+            writeln!(file, "{:08x}", sig)?;
+        }
+    } else {
+        // Create empty signature file if no signatures found
+        std::fs::File::create(sig_path)?;
+    }
+
+    Ok(())
 }

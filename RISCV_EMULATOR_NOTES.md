@@ -97,3 +97,18 @@ cargo run --example test_riscv_emulator -- --elf keccak --n 5
 3. **Focus on Proving**: Tests emphasize proof generation correctness rather than ISA compliance
 4. **Limited ISA**: Implements RV32IM subset focused on zkVM requirements
 5. **Test Coverage**: Custom tests for cryptographic operations (keccak, sha, poseidon2)
+
+## Testing Philosophy
+
+**NO INDIVIDUAL OPCODE TESTS**: The project does not have unit tests for individual RISC-V instructions (ADD, JALR, BEQ, etc.). Instead:
+
+1. **Integration Testing Only**: Tests run complete programs (fibonacci, keccak) that exercise various instructions
+2. **Proof-Based Verification**: The zkVM constraint system acts as the correctness check for instruction execution
+3. **Constraint Checking**: Each instruction has constraint implementations (e.g., `vm/src/chips/chips/alu/add_sub/constraints.rs` for ADD/SUB)
+4. **End-to-End Focus**: CI runs complete programs and verifies the proofs can be generated and validated
+
+This approach means:
+- If an instruction is implemented incorrectly, the proof generation will fail
+- The constraint system enforces correct instruction semantics
+- Testing happens at the program level, not instruction level
+- There are no traditional unit tests for opcodes like ADD, JALR, LW, etc.
