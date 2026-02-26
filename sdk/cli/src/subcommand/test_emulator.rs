@@ -43,13 +43,17 @@ impl TestEmulatorCmd {
             None,
         );
 
-        // Collect signatures
-        let signatures = prover.test_emulator(begin, end);
+        // Collect signatures and get guest exit code
+        let (signatures, exit_code) = prover.test_emulator(begin, end);
 
         // Write signatures to file
         let mut file = File::create(&self.signatures)?;
         for sig in signatures {
             writeln!(file, "{:08x}", sig)?;
+        }
+
+        if exit_code != 0 {
+            std::process::exit(exit_code as i32);
         }
 
         Ok(())

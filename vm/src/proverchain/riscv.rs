@@ -327,12 +327,14 @@ where
         (reports, pv_stream)
     }
 
-    /// Emulate and collect RISCOF signatures from memory between the given addresses
-    pub fn test_emulator(&self, begin: u32, end: u32) -> Vec<u32> {
+    /// Emulate and collect RISCOF signatures from memory between the given addresses.
+    /// Returns (signatures, exit_code): exit_code is 0 on success, non-zero on guest failure.
+    pub fn test_emulator(&self, begin: u32, end: u32) -> (Vec<u32>, u32) {
         use crate::emulator::riscv::riscv_emulator::RiscvEmulator;
 
         let mut emulator =
             RiscvEmulator::new_single::<Val<SC>>(self.program.clone(), self.opts, None);
+        let mut exit_code = 0u32;
 
         loop {
             let mut batch_records = vec![];
@@ -348,17 +350,22 @@ where
                         continue;
                     }
                 }
+                Err(EmulationError::HaltWithNonZeroExitCode(code)) => {
+                    exit_code = code;
+                    break;
+                }
                 Err(err) => {
                     tracing::error!(
                         ?err,
                         "test_emulator: emulate_batch failed, will still try to collect signatures"
                     );
+                    exit_code = 1;
                     break;
                 }
             }
         }
 
-        emulator.collect_signatures(begin, end)
+        (emulator.collect_signatures(begin, end), exit_code)
     }
 
     pub fn get_program(&self) -> Arc<Program> {
